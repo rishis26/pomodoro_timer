@@ -10,14 +10,13 @@
 *.xcuserdatad/
 *.moved-aside
 *.derivedData/
-*.pbxproj
+*.xcuserstate
 
-# SwiftPM
+# Build & Release artifacts
 .build/
 build/
+dist/
+*.dmg
 
 # macOS
 .DS_Store
-
-# DMG
-*.dmg
