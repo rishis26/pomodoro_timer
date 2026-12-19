@@ -1,0 +1,22 @@
+# Xcode
+*.xcuserdata/
+*.xccheckout
+*.xcscheme
+*.xcodeproj/*/project.xcworkspace/
+*.xcodeproj/*/xcuserdata/
+*.xcodeproj/project.xcworkspace/
+*.xcodeproj/xcuserdata/
+*.xcworkspace/
+*.xcuserdatad/
+*.moved-aside
+*.derivedData/
+*.pbxproj
+
+# SwiftPM
+.build/
+
+# macOS
+.DS_Store
+
+# DMG
+*.dmg
