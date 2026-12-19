@@ -14,6 +14,7 @@
 
 # SwiftPM
 .build/
+build/
 
 # macOS
 .DS_Store
