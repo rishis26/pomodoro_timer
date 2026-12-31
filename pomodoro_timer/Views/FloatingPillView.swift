@@ -32,7 +32,7 @@ struct FloatingPillView: View {
                             style: StrokeStyle(lineWidth: 2.5, lineCap: .round)
                         )
                         .rotationEffect(.degrees(-90))
-                        .animation(.easeInOut(duration: 0.3), value: progress)
+                        .animation(.easeOut(duration: 0.35), value: progress)
 
                     Circle()
                         .fill(accentColor)
@@ -44,6 +44,8 @@ struct FloatingPillView: View {
                     .font(.system(size: 17, weight: .bold))
                     .monospacedDigit()
                     .foregroundColor(.white)
+                    .contentTransition(.numericText(countsDown: true))
+                    .animation(.snappy(duration: 0.22), value: viewModel.timeRemainingString)
             }
             .contentShape(Rectangle())
             .overlay(
@@ -117,6 +119,7 @@ struct FloatingPillView: View {
                 )
         )
         .shadow(color: Color.black.opacity(0.45), radius: 10, x: 0, y: 4)
+        .animation(.easeOut(duration: 0.16), value: isHovering)
         .padding(10)
         .frame(width: 226, height: 66)
         .help("Drag to corner • Double-click to expand")
@@ -167,13 +170,15 @@ private struct PillPauseButton: View {
                         .fill(isHovering ? PomoTheme.primaryHover : PomoTheme.primary)
                 )
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PillTactileButtonStyle())
         .focusable(false)
         .focusEffectDisabled()
         .accessibilityLabel("Pause")
         .help("Pause (Space)")
         .onHover { hovering in
-            isHovering = hovering
+            withAnimation(.easeOut(duration: 0.14)) {
+                isHovering = hovering
+            }
         }
     }
 }
@@ -193,13 +198,23 @@ private struct PillSkipButton: View {
                         .fill(isHovering ? Color.white.opacity(0.24) : Color.white.opacity(0.14))
                 )
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PillTactileButtonStyle())
         .focusable(false)
         .focusEffectDisabled()
         .accessibilityLabel("Skip")
         .help("Skip (S)")
         .onHover { hovering in
-            isHovering = hovering
+            withAnimation(.easeOut(duration: 0.14)) {
+                isHovering = hovering
+            }
         }
+    }
+}
+
+private struct PillTactileButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.91 : 1.0)
+            .animation(.spring(response: 0.16, dampingFraction: 0.7), value: configuration.isPressed)
     }
 }
