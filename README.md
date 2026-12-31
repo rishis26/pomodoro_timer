@@ -2,6 +2,7 @@
   <img src="logo.png" alt="Pomo Logo" width="88" />
   <h1>Pomo</h1>
   <p>A distraction-free, AMOLED-dark native macOS Pomodoro timer designed for sustained deep work and study sessions.</p>
+  <p><sub>Version 2.3.8 · macOS 14.0+</sub></p>
 </div>
 
 ---
@@ -22,19 +23,19 @@
 
 ## Overview
 
-**Pomo** is a lightweight native macOS productivity application built with SwiftUI and AppKit. When idle, it presents a calm, pure-black (`#000000`) interface focused around a single countdown ring. Once you start a session, Pomo transitions into a compact, frosted-glass floating pill (`NSVisualEffectView`) that stays above your workspace, snaps cleanly to any of the four screen corners, and keeps running across focus and break loops without getting in your way.
+**Pomo** is a lightweight native macOS productivity application built with SwiftUI and AppKit. When idle, it presents a calm, pure-black (`#000000`) interface focused around a single countdown ring with rolling numeric digits. Once you start a session, Pomo glides smoothly into a compact, frosted-glass floating pill (`NSVisualEffectView`) that stays above your workspace, snaps cleanly to any of the four screen corners, and keeps running across focus and break loops without getting in your way.
 
-When a session finishes, Pomo triggers an unmissable full-screen pulsing transition cue (**BREAK TIME** or **FOCUS TIME**) across all connected displays until you explicitly acknowledge it by clicking **OK** (or pressing **Return** / **Esc**).
+When a session finishes, Pomo triggers an unmissable full-screen pulsing transition cue (**BREAK TIME** or **FOCUS TIME**) across all connected displays and active macOS Spaces—including over full-screen apps—until you explicitly acknowledge it by clicking **OK** (or pressing **Return** / **Esc**).
 
 ---
 
 ## Key Features
 
 - **Continuous Focus & Break Loop**: Automatically cycles between 25-minute **Focus** sessions and 5-minute **Break** sessions using `Date`-based deadline tracking for accurate timing even across system sleep or background activity.
-- **AMOLED Dark Interface**: Pure `#000000` background, `#0B0B0D` surface cards, crisp `#F5F2EA` monospaced typography, `#E96D38` focus accent, and `#65866B` break accent.
-- **Frosted-Glass Floating Pill**: Starting the timer hides the main window and launches a translucent, non-activating `NSPanel` pill displaying a live mini progress ring, countdown, **Pause**, and **Skip** controls.
-- **Corner-Sticky Dragging & Double-Click Expand**: Drag the floating pill anywhere on screen and release to snap cleanly to the nearest of the four screen corners; double-click the pill at any time to expand back to the full window without pausing.
-- **Persistent Full-Screen Transition Flash**: When a session ends, a multi-display full-screen pulsing cue alerts you to switch modes and stays visible until you click **OK**.
+- **AMOLED Dark Interface**: Pure `#000000` background, `#0B0B0D` surface cards, crisp `#F5F2EA` monospaced rolling-digit typography, `#E96D38` focus accent, and `#65866B` break accent.
+- **Animated Frosted-Glass Floating Pill**: Starting the timer smoothly collapses the main window into a translucent, non-activating `NSPanel` pill displaying a live mini progress ring, countdown, **Pause**, and **Skip** controls.
+- **Corner-Sticky Dragging & Double-Click Expand**: Drag the floating pill anywhere on screen and release to snap with a smooth cubic ease-out glide to the nearest of the four screen corners; double-click the pill at any time to smoothly expand back to the full window without pausing.
+- **Full-Screen Space-Aware Transition Flash**: When a session ends, a non-activating `NSPanel` overlay alerts you across all displays and all macOS Spaces—including over third-party full-screen apps—and stays visible until you click **OK**.
 - **Native macOS Notifications & Shortcuts**: Sends system notifications via `UserNotifications` and supports both single-key shortcuts and native macOS `Command` menu bar shortcuts.
 
 ---
@@ -153,8 +154,11 @@ Upload `./dist/Pomo.dmg` to a new tag on [GitHub Releases](https://github.com/ri
 
 ```text
 pomodoro_timer/
+├── .github/workflows/release.yml               # GitHub Actions Release DMG workflow
 ├── logo.png                                    # Source logo graphic
 ├── README.md
+├── scripts/
+│   └── build_dmg.sh                            # Release build & Pomo.dmg packaging script
 ├── pomodoro_timer.xcodeproj/                   # Xcode project configuration
 └── pomodoro_timer/
     ├── Assets.xcassets/                        # AppIcon.appiconset & Logo.imageset
@@ -170,8 +174,8 @@ pomodoro_timer/
         ├── TimerControlsView.swift             # Start/Pause, Reset, and Skip controls
         ├── StatusView.swift                    # Live status footer
         ├── FloatingPillView.swift              # Frosted-glass floating pill UI
-        ├── WindowControllerView.swift          # NSPanel pill manager, drag & corner snap
-        └── FullScreenFlashController.swift     # Persistent multi-display completion flash
+        ├── WindowControllerView.swift          # NSPanel pill manager, transitions & corner snap
+        └── FullScreenFlashController.swift     # Non-activating multi-Space completion flash
 ```
 
 ---
