@@ -81,6 +81,8 @@ struct ContentView: View {
             .padding(.vertical, 24)
             .frame(minWidth: 420, minHeight: 560)
         }
+        .scaleEffect(isPillMode ? 0.94 : 1.0)
+        .animation(.timingCurve(0.22, 1.0, 0.36, 1.0, duration: 0.24), value: isPillMode)
         .background(
             WindowControllerView(
                 isPillMode: isPillMode,
@@ -94,9 +96,6 @@ struct ContentView: View {
             if !running {
                 isExpandedWhileRunning = false
             }
-        }
-        .onChange(of: viewModel.sessionCompletionCount) { _, _ in
-            FullScreenFlashController.shared.triggerFlash(for: viewModel.currentSession)
         }
         .preferredColorScheme(.dark)
     }
