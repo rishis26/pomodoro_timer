@@ -40,6 +40,14 @@ enum FloatingWindowHelper {
         moveWindow(window, to: corner, on: screenFor(window), animated: true)
     }
 
+    static func targetFrameForPreferredCorner(on preferredScreen: NSScreen? = nil) -> NSRect? {
+        guard let screen = preferredScreen ?? NSScreen.main ?? NSScreen.screens.first else {
+            return nil
+        }
+        let targetOrigin = origin(for: preferredCorner, windowSize: pillSize, in: screen.visibleFrame)
+        return NSRect(origin: targetOrigin, size: pillSize)
+    }
+
     static func moveToPreferredCorner(
         _ window: NSWindow,
         on preferredScreen: NSScreen? = nil,
@@ -70,7 +78,15 @@ enum FloatingWindowHelper {
         let visible = screen.visibleFrame
         let targetOrigin = origin(for: corner, windowSize: pillSize, in: visible)
         let targetFrame = NSRect(origin: targetOrigin, size: pillSize)
-        window.setFrame(targetFrame, display: true, animate: animated)
+        if animated {
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0.24
+                context.timingFunction = CAMediaTimingFunction(controlPoints: 0.22, 1.0, 0.36, 1.0)
+                window.animator().setFrame(targetFrame, display: true)
+            }
+        } else {
+            window.setFrame(targetFrame, display: true, animate: false)
+        }
     }
 
     private static func origin(
@@ -115,6 +131,7 @@ final class FloatingPillManager {
     private var lastPillMode: Bool?
     private var expandHandler: (() -> Void)?
     private var mainWindowObserver: NSObjectProtocol?
+    private var transitionID: Int = 0
 
     private init() {}
 
@@ -136,8 +153,9 @@ final class FloatingPillManager {
         ) { [weak self] _ in
             Task { @MainActor [weak self] in
                 guard let self, self.lastPillMode == true else { return }
-                self.pillPanel?.orderOut(nil)
                 self.lastPillMode = false
+                self.transitionID += 1
+                self.animateOutPill(transitionID: self.transitionID)
                 self.expandHandler?()
             }
         }
@@ -150,7 +168,12 @@ final class FloatingPillManager {
     ) {
         expandHandler = onExpandFromPill
         guard lastPillMode != isPillMode else { return }
+        let isInitialAttachment = (lastPillMode == nil)
         lastPillMode = isPillMode
+
+        if isInitialAttachment && !isPillMode {
+            return
+        }
 
         Task { @MainActor [weak self] in
             self?.applyPillMode(
@@ -167,21 +190,82 @@ final class FloatingPillManager {
         onExpandFromPill: @escaping () -> Void
     ) {
         guard lastPillMode == isPillMode else { return }
+        transitionID += 1
+        let currentID = transitionID
+        let easeOutCurve = CAMediaTimingFunction(controlPoints: 0.22, 1.0, 0.36, 1.0)
+        let easeInCurve = CAMediaTimingFunction(controlPoints: 0.4, 0.0, 1.0, 1.0)
 
         if isPillMode {
             let targetScreen = mainWindow?.screen ?? NSScreen.main ?? NSScreen.screens.first
             let panel = ensurePillPanel(viewModel: viewModel, onExpandFromPill: onExpandFromPill)
-            panel.setContentSize(FloatingWindowHelper.pillSize)
-            mainWindow?.orderOut(nil)
-            FloatingWindowHelper.moveToPreferredCorner(panel, on: targetScreen, animated: false)
+            let targetFrame = FloatingWindowHelper.targetFrameForPreferredCorner(on: targetScreen)
+                ?? NSRect(origin: .zero, size: FloatingWindowHelper.pillSize)
+
+            let startFrame = shiftedFrame(from: targetFrame, toward: mainWindow?.frame, factor: 0.14)
+            panel.setFrame(startFrame, display: false)
+            panel.alphaValue = 0
             panel.orderFrontRegardless()
+
+            NSAnimationContext.runAnimationGroup({ context in
+                context.duration = 0.20
+                context.timingFunction = easeInCurve
+                mainWindow?.animator().alphaValue = 0
+            }, completionHandler: { [weak self] in
+                Task { @MainActor [weak self] in
+                    guard let self, self.transitionID == currentID, self.lastPillMode == true else { return }
+                    self.mainWindow?.orderOut(nil)
+                    self.mainWindow?.alphaValue = 1.0
+                }
+            })
+
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0.28
+                context.timingFunction = easeOutCurve
+                panel.animator().setFrame(targetFrame, display: true)
+                panel.animator().alphaValue = 1.0
+            }
         } else {
-            pillPanel?.orderOut(nil)
+            animateOutPill(transitionID: currentID)
+
             if let mainWindow {
+                mainWindow.alphaValue = 0
                 mainWindow.makeKeyAndOrderFront(nil)
                 NSApp.activate(ignoringOtherApps: true)
+
+                NSAnimationContext.runAnimationGroup { context in
+                    context.duration = 0.24
+                    context.timingFunction = easeOutCurve
+                    mainWindow.animator().alphaValue = 1.0
+                }
             }
         }
+    }
+
+    private func animateOutPill(transitionID currentID: Int) {
+        guard let panel = pillPanel, panel.isVisible else { return }
+        let exitFrame = shiftedFrame(from: panel.frame, toward: mainWindow?.frame, factor: 0.12)
+
+        NSAnimationContext.runAnimationGroup({ context in
+            context.duration = 0.18
+            context.timingFunction = CAMediaTimingFunction(controlPoints: 0.4, 0.0, 1.0, 1.0)
+            panel.animator().setFrame(exitFrame, display: true)
+            panel.animator().alphaValue = 0
+        }, completionHandler: { [weak self] in
+            Task { @MainActor [weak self] in
+                guard let self, self.transitionID == currentID, self.lastPillMode == false else { return }
+                panel.orderOut(nil)
+                panel.alphaValue = 1.0
+            }
+        })
+    }
+
+    private func shiftedFrame(from pillFrame: NSRect, toward windowFrame: NSRect?, factor: CGFloat) -> NSRect {
+        guard let windowFrame else {
+            return pillFrame.offsetBy(dx: 0, dy: -10)
+        }
+        let dx = (windowFrame.midX - pillFrame.midX) * factor
+        let dy = (windowFrame.midY - pillFrame.midY) * factor
+        return pillFrame.offsetBy(dx: dx, dy: dy)
     }
 
     private func ensurePillPanel(
