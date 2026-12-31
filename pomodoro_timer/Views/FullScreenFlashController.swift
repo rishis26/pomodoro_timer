@@ -1,7 +1,7 @@
 import SwiftUI
 import AppKit
 
-final class FlashOverlayWindow: NSWindow {
+final class FlashOverlayWindow: NSPanel {
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
 }
@@ -10,7 +10,7 @@ final class FlashOverlayWindow: NSWindow {
 final class FullScreenFlashController {
     static let shared = FullScreenFlashController()
 
-    private var flashWindows: [NSWindow] = []
+    private var flashWindows: [NSPanel] = []
     private var isDismissing = false
 
     private init() {}
@@ -22,15 +22,18 @@ final class FullScreenFlashController {
         let screens = NSScreen.screens
         guard !screens.isEmpty else { return }
 
-        var createdWindows: [NSWindow] = []
+        var createdWindows: [NSPanel] = []
         for (index, screen) in screens.enumerated() {
             let window = FlashOverlayWindow(
                 contentRect: screen.frame,
-                styleMask: [.borderless],
+                styleMask: [.borderless, .nonactivatingPanel],
                 backing: .buffered,
                 defer: false
             )
             window.setFrame(screen.frame, display: false)
+            window.isFloatingPanel = true
+            window.becomesKeyOnlyIfNeeded = false
+            window.hidesOnDeactivate = false
             window.level = .screenSaver
             window.isOpaque = false
             window.backgroundColor = .clear
@@ -49,20 +52,18 @@ final class FullScreenFlashController {
             hosting.frame = NSRect(origin: .zero, size: screen.frame.size)
             window.contentView = hosting
 
+            window.orderFrontRegardless()
             if index == 0 {
-                window.makeKeyAndOrderFront(nil)
-            } else {
-                window.orderFrontRegardless()
+                window.makeKey()
             }
             createdWindows.append(window)
         }
 
         flashWindows = createdWindows
-        NSApp.activate(ignoringOtherApps: true)
 
         NSAnimationContext.runAnimationGroup { context in
-            context.duration = 0.22
-            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            context.duration = 0.28
+            context.timingFunction = CAMediaTimingFunction(controlPoints: 0.22, 1.0, 0.36, 1.0)
             for window in createdWindows {
                 window.animator().alphaValue = 1.0
             }
@@ -100,7 +101,7 @@ private struct FullScreenFlashView: View {
     let sessionType: TimerViewModel.SessionType
     let onDismiss: () -> Void
 
-    @State private var isPulsing = false
+    @State private var appeared = false
     @State private var isHoveringButton = false
 
     private var isBreak: Bool {
@@ -128,21 +129,38 @@ private struct FullScreenFlashView: View {
 
     var body: some View {
         ZStack {
-            // Continuous soft pulsing full-screen flash until dismissed
-            accentColor.opacity(isPulsing ? 0.34 : 0.16)
+            Color.black.opacity(0.62)
                 .ignoresSafeArea()
+                .allowsHitTesting(false)
 
-            Color.black.opacity(0.45)
-                .ignoresSafeArea()
+            // Restrained ambient pulse across the screen edge and center aura
+            TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { context in
+                let breath = 0.5 + 0.5 * sin(context.date.timeIntervalSinceReferenceDate * 2.1)
 
-            Rectangle()
-                .stroke(accentColor.opacity(isPulsing ? 0.85 : 0.35), lineWidth: 10)
-                .ignoresSafeArea()
+                ZStack {
+                    RadialGradient(
+                        colors: [
+                            accentColor.opacity(0.14 + breath * 0.08),
+                            Color.clear
+                        ],
+                        center: .center,
+                        startRadius: 20,
+                        endRadius: 520
+                    )
+                    .ignoresSafeArea()
+
+                    Rectangle()
+                        .stroke(accentColor.opacity(0.28 + breath * 0.42), lineWidth: 8)
+                        .ignoresSafeArea()
+                }
+            }
+            .allowsHitTesting(false)
 
             VStack(spacing: 16) {
                 Image(systemName: iconName)
                     .font(.system(size: 40, weight: .semibold))
                     .foregroundColor(accentColor)
+                    .shadow(color: accentColor.opacity(0.4), radius: 10, x: 0, y: 0)
 
                 VStack(spacing: 6) {
                     Text(title)
@@ -166,15 +184,18 @@ private struct FullScreenFlashView: View {
                         )
                         .overlay(
                             Capsule(style: .continuous)
-                                .stroke(Color.white.opacity(0.22), lineWidth: 1)
+                                .stroke(Color.white.opacity(isHoveringButton ? 0.32 : 0.22), lineWidth: 1)
                         )
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(FlashButtonStyle())
                 .focusable(false)
                 .focusEffectDisabled()
                 .keyboardShortcut(.defaultAction)
+                .scaleEffect(isHoveringButton ? 1.03 : 1.0)
                 .onHover { hovering in
-                    isHoveringButton = hovering
+                    withAnimation(.easeOut(duration: 0.15)) {
+                        isHoveringButton = hovering
+                    }
                 }
                 .padding(.top, 6)
             }
@@ -182,13 +203,15 @@ private struct FullScreenFlashView: View {
             .padding(.vertical, 34)
             .background(
                 RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .fill(Color.black.opacity(0.86))
+                    .fill(Color.black.opacity(0.88))
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .stroke(accentColor.opacity(0.7), lineWidth: 1.5)
+                    .stroke(accentColor.opacity(0.65), lineWidth: 1.5)
             )
-            .shadow(color: accentColor.opacity(0.35), radius: 28, x: 0, y: 10)
+            .shadow(color: accentColor.opacity(0.30), radius: 28, x: 0, y: 10)
+            .scaleEffect(appeared ? 1.0 : 0.93)
+            .opacity(appeared ? 1.0 : 0.0)
         }
         .background(
             Button(action: onDismiss) { EmptyView() }
@@ -197,9 +220,17 @@ private struct FullScreenFlashView: View {
                 .frame(width: 0, height: 0)
         )
         .onAppear {
-            withAnimation(.easeInOut(duration: 1.0).repeatForever(autoreverses: true)) {
-                isPulsing = true
+            withAnimation(.spring(response: 0.34, dampingFraction: 0.78)) {
+                appeared = true
             }
         }
+    }
+}
+
+private struct FlashButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.95 : 1.0)
+            .animation(.spring(response: 0.16, dampingFraction: 0.75), value: configuration.isPressed)
     }
 }
