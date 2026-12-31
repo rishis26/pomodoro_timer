@@ -38,14 +38,28 @@ struct StatusView: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Image(systemName: statusIcon)
-                .font(.system(size: statusIcon == "circle.fill" ? 7 : 13, weight: .medium))
-                .foregroundColor(statusColor)
+            Group {
+                if isRunning {
+                    TimelineView(.animation(minimumInterval: 1.0 / 24.0)) { context in
+                        let breath = 0.55 + 0.45 * (0.5 + 0.5 * sin(context.date.timeIntervalSinceReferenceDate * 2.6))
+                        Image(systemName: statusIcon)
+                            .font(.system(size: 7, weight: .medium))
+                            .foregroundColor(statusColor.opacity(breath))
+                    }
+                } else {
+                    Image(systemName: statusIcon)
+                        .font(.system(size: statusIcon == "circle.fill" ? 7 : 13, weight: .medium))
+                        .foregroundColor(statusColor)
+                }
+            }
+            .contentTransition(.symbolEffect(.replace))
 
             Text(statusText)
                 .font(.system(size: 12, weight: .medium))
                 .foregroundColor(PomoTheme.textSecondary)
+                .contentTransition(.opacity)
         }
         .padding(.vertical, 4)
+        .animation(.easeInOut(duration: 0.22), value: statusText)
     }
 }
