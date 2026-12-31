@@ -73,6 +73,7 @@ class TimerViewModel: ObservableObject {
             timeRemaining = currentSession.duration
             deadline = now.addingTimeInterval(timeRemaining)
             sessionCompletionCount += 1
+            FullScreenFlashController.shared.triggerFlash(for: currentSession)
             NotificationManager.sendNotification(title: "Session Ended", body: "Time for a new session!")
         } else {
             timeRemaining = currentDeadline.timeIntervalSince(now)
