@@ -39,6 +39,7 @@ struct SessionInfoView: View {
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .stroke(PomoTheme.border, lineWidth: 1)
         )
+        .animation(.easeInOut(duration: 0.25), value: currentSession)
     }
 
     private var divider: some View {
@@ -58,6 +59,7 @@ struct SessionInfoView: View {
                 .font(.system(size: 12, weight: .medium))
                 .foregroundColor(PomoTheme.textPrimary)
                 .monospacedDigit()
+                .contentTransition(.numericText())
         }
         .frame(maxWidth: .infinity)
     }
