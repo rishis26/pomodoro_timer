@@ -44,6 +44,7 @@ private struct PrimaryPlayPauseButton: View {
             Image(systemName: isRunning ? "pause.fill" : "play.fill")
                 .font(.system(size: 22, weight: .semibold))
                 .foregroundColor(.white)
+                .contentTransition(.symbolEffect(.replace))
                 .offset(x: isRunning ? 0 : 1.5)
                 .frame(width: 64, height: 64)
                 .background(
@@ -52,17 +53,20 @@ private struct PrimaryPlayPauseButton: View {
                 )
                 .overlay(
                     Circle()
-                        .stroke(Color.white.opacity(0.2), lineWidth: 1)
+                        .stroke(Color.white.opacity(isHovering ? 0.30 : 0.20), lineWidth: 1)
                 )
-                .shadow(color: PomoTheme.primaryShadowColor, radius: 8, x: 0, y: 3)
+                .shadow(color: PomoTheme.primaryShadowColor, radius: isHovering ? 11 : 8, x: 0, y: 3)
         }
         .buttonStyle(TactileCircleButtonStyle())
         .focusable(false)
         .focusEffectDisabled()
         .accessibilityLabel(isRunning ? "Pause" : "Start")
         .help(isRunning ? "Pause (Space)" : "Start (Space)")
+        .scaleEffect(isHovering ? 1.03 : 1.0)
         .onHover { hovering in
-            isHovering = hovering
+            withAnimation(.easeOut(duration: 0.16)) {
+                isHovering = hovering
+            }
         }
     }
 }
@@ -87,17 +91,20 @@ private struct SecondaryControlButton: View {
                 )
                 .overlay(
                     Circle()
-                        .stroke(PomoTheme.border, lineWidth: 1)
+                        .stroke(isHovering ? Color.white.opacity(0.16) : PomoTheme.border, lineWidth: 1)
                 )
-                .shadow(color: PomoTheme.controlShadowColor, radius: 3, x: 0, y: 1)
+                .shadow(color: PomoTheme.controlShadowColor, radius: isHovering ? 5 : 3, x: 0, y: 1)
         }
         .buttonStyle(TactileCircleButtonStyle())
         .focusable(false)
         .focusEffectDisabled()
         .accessibilityLabel(label)
         .help(tooltip)
+        .scaleEffect(isHovering ? 1.03 : 1.0)
         .onHover { hovering in
-            isHovering = hovering
+            withAnimation(.easeOut(duration: 0.16)) {
+                isHovering = hovering
+            }
         }
     }
 }
@@ -105,7 +112,7 @@ private struct SecondaryControlButton: View {
 private struct TactileCircleButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? 0.96 : 1.0)
-            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+            .scaleEffect(configuration.isPressed ? 0.94 : 1.0)
+            .animation(.spring(response: 0.18, dampingFraction: 0.72), value: configuration.isPressed)
     }
 }
